@@ -315,7 +315,7 @@ async function ensureHotspots(root, state, settings, force = false, ctx) {
   if (!force && cached?.key === key && alive.length) return { ...cached, items: alive }
   const effective = { ...settings, timeNode: settings.timeNode || phase?.node || inferTimeNode(now) }
   const queries = hotspotQueries(effective, p, now)
-  const web = ctx?.get?.('web')
+  const web = ctx?.get?.('web') ?? ctx?.web
   const settled = await Promise.allSettled(queries.map(async query => {
     if (web) {
       try {
