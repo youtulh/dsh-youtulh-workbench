@@ -22,7 +22,7 @@ test('normalizeTopics：去重、去空、截断', () => {
 test('本地口播：标题就是选题，稿子有开场和引导，标签不带 #', () => {
   const one = localScript(state, '期中 58 分，先补哪一块')
   assert.equal(one.title, '期中 58 分，先补哪一块')
-  assert.match(one.script, /私信我「诊断」/)
+  assert.match(one.script, /评论区说一声/)
   assert.equal(one.tags.every(tag => !tag.startsWith('#')), true)
 })
 
@@ -46,7 +46,7 @@ test('本地口播按六段结构：场景提问 → 接情绪 → 破旧认知 
   assert.match(one.script, /第二步，/)
   assert.doesNotMatch(one.script, /第三步，/)
   assert.match(one.script, /后面还有几步/)
-  assert.match(one.script, /私信我「诊断」/)
+  assert.match(one.script, /评论区说一声/)
   // 不能有书面连接词和黑话
   assert.doesNotMatch(one.script, /首先|其次|综上所述|赋能|闭环|底层逻辑/)
 })
@@ -245,7 +245,7 @@ test('不给提示时还是照选题写，system 不多那句话', () => {
 test('内容 prompt 把引流做成硬要求：选题能带动作，口播结尾留轻动作', () => {
   assert.match(topicsPrompt(state, 10).system, /轻动作/)
   assert.match(topicsPrompt(state, 10).system, /不要直接写「加微信」/)
-  assert.match(scriptPrompt(state, '期中 58 分先补哪').system, /引流动作/)
+  assert.match(scriptPrompt(state, '期中 58 分先补哪').system, /补漏清单|评论区说一声/)
 })
 
 
