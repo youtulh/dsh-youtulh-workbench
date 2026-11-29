@@ -2,6 +2,12 @@
 // 抓不到就返回空，让口播回到原逻辑；不编“内部消息”。
 const clean = (value, max = 300) => String(value ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
 
+export function normalizeCity(value) {
+  const raw = clean(value, 30)
+  const stripped = raw.replace(/(线上|网课|全国|小班|大班|一对一|1对1|工作室|辅导班|辅导|补课|培训|教育|老师|家长|\d+\s*[-~—～]\s*\d+\s*人|[\d\s\-—~～+]+)/gi, '').trim()
+  return stripped.slice(0, 10)
+}
+
 const decode = value => String(value ?? '')
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
 
@@ -18,8 +24,7 @@ export function inferTimeNode(date = new Date()) {
 }
 
 export function hotspotQueries(settings = {}, positioning = {}) {
-  const cityRaw = clean(positioning.city, 30)
-  const city = cityRaw.split(/线上|网课|全国/)[0].trim() || cityRaw
+  const city = normalizeCity(positioning.city)
   const district = clean(settings.district, 20)
   const school = clean(settings.school, 30)
   const grade = clean(positioning.grade, 10)
@@ -61,7 +66,7 @@ const KIND = [
 ]
 
 export function summarizeHotspots(items = [], { city = '', grade = '' } = {}) {
-  const localCity = String(city).split(/线上|网课|全国/)[0].trim()
+  const localCity = normalizeCity(city)
   const out = []
   const seen = new Set()
   for (const item of items) {

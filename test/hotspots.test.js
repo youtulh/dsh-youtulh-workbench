@@ -30,3 +30,11 @@ test('单条稿记录是否用了热点', async () => {
   assert.equal(normalizeSingle({ title: 'x', script: 'y', hotspotUsed: true }).hotspotUsed, true)
   assert.equal(localSingle({ positioning: {} }, 'x').hotspotUsed, false)
 })
+
+test('城市写法不同也能提出干净城市名', async () => {
+  const { normalizeCity, hotspotQueries } = await import('../src/hotspots.js')
+  assert.equal(normalizeCity('深圳线上小班'), '深圳')
+  assert.equal(normalizeCity('广州一对一'), '广州')
+  assert.equal(normalizeCity('北京线上3-6人小班'), '北京')
+  assert.match(hotspotQueries({ timeNode: '期中' }, { city: '深圳小班', grade: '初二', subject: '数学' })[0], /^深圳 /)
+})
