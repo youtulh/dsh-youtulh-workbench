@@ -24,7 +24,7 @@ import { leadAnalyzePrompt, localAnalyzedLead, normalizeAnalyzedLeads } from './
 import { listPapers, listQuestions, removeQuestion, savePaper, savePaperFile, savePaperText, saveQuestions, updateQuestion } from './bank-store.js'
 import { normalizeExtractedQuestions, selectBankQuestions, specFromBank } from './question-bank.js'
 import { parseBrief } from './brief.js'
-import { hotspotQueries, inferTimeNode, searchBing, summarizeHotspots } from './hotspots.js'
+import { hotspotQueries, inferTimeNode, searchBing, searchWeb, summarizeHotspots } from './hotspots.js'
 import { hotspotPhase } from './exam-window.js'
 import { pickDiverseTopics, topicAnchors } from './topic-variety.js'
 import { fixScript } from './redlines.js'
@@ -304,7 +304,7 @@ async function readHotCache(root) {
   try { return JSON.parse(await readFile(hotCacheFile(root), 'utf8')) } catch { return null }
 }
 
-async function ensureHotspots(root, state, settings, force = false) {
+async function ensureHotspots(root, state, settings, force = false, ctx) {
   const p = state?.positioning ?? {}
   const now = new Date()
   const phase = hotspotPhase(now)
@@ -315,7 +315,16 @@ async function ensureHotspots(root, state, settings, force = false) {
   if (!force && cached?.key === key && alive.length) return { ...cached, items: alive }
   const effective = { ...settings, timeNode: settings.timeNode || phase?.node || inferTimeNode(now) }
   const queries = hotspotQueries(effective, p, now)
-  const settled = await Promise.allSettled(queries.map(query => searchBing(query)))
+  const web = ctx?.get?.('web')
+  const settled = await Promise.allSettled(queries.map(async query => {
+    if (web) {
+      try {
+        const items = await searchWeb(web, query)
+        if (items.length) return items
+      } catch { /* DSH 搜索失败再走公网兜底 */ }
+    }
+    return searchBing(query)
+  }))
   const raw = settled.flatMap(row => row.status === 'fulfilled' ? row.value : [])
   const items = summarizeHotspots(raw, { city: p.city ?? '', grade: p.grade ?? '', date: now })
   const manual = (cached?.manual ?? []).slice(0, 10)
@@ -324,8 +333,8 @@ async function ensureHotspots(root, state, settings, force = false) {
   return next
 }
 
-async function activeHotspot(root, state, settings) {
-  const cache = await ensureHotspots(root, state, settings)
+async function activeHotspot(root, state, settings, ctx) {
+  const cache = await ensureHotspots(root, state, settings, false, ctx)
   const today = dayStamp()
   return (cache.items ?? []).find(row => (!row.expiresAt || row.expiresAt >= today) && !(cache.hidden ?? []).includes(row.id)) ?? null
 }
@@ -696,7 +705,7 @@ async function route(ctx, store, desk, req, res) {
       const root = resolveRoot((await desk.settings.read()).saveRoot)
       const settings = await desk.settings.read()
       const state = await store.read()
-      const cache = await ensureHotspots(root, state, settings, true)
+      const cache = await ensureHotspots(root, state, settings, true, ctx)
       return json(res, 200, { cache })
     }
     case 'hotspots/manual': {
@@ -1091,7 +1100,7 @@ ${analysis.riskNote}
       const state = await store.read()
       const root = resolveRoot((await desk.settings.read()).saveRoot)
       const settings = await desk.settings.read()
-      const hotspot = await activeHotspot(root, state, settings)
+      const hotspot = await activeHotspot(root, state, settings, ctx)
       const extra = { inspiration: settings.inspiration ?? '', timeNode: settings.timeNode ?? '', hotspot, exclude: Array.isArray(body.exclude) ? body.exclude.map(row => String(row)).slice(0, 10) : [] }
       const leads = readLeads(root)
       let topics = []
@@ -1144,7 +1153,7 @@ ${analysis.riskNote}
       ensureLayout(root)
       const cacheFile = join(root, LAYOUT.data, '今日稿.json')
       const settings = await desk.settings.read()
-      const hotspot = await activeHotspot(root, state, settings)
+      const hotspot = await activeHotspot(root, state, settings, ctx)
       const history = await readTopicHistory(root)
       const exclude = [...new Set([...(Array.isArray(body.exclude) ? body.exclude : []), ...(history ?? []).slice(0, 30).map(row => String(row.topic ?? ''))].filter(Boolean))].slice(0, 40)
       const bannedAnchors = [...new Set((history ?? []).slice(0, 40).flatMap(row => topicAnchors(row.topic)))]
@@ -1191,7 +1200,7 @@ ${analysis.riskNote}
       const lessons = buildLessonBlock(root)
       const voice = readVoiceSamples(root)
       const settings = await desk.settings.read()
-      const hotspot = await activeHotspot(root, state, settings)
+      const hotspot = await activeHotspot(root, state, settings, ctx)
       const topic = String(body.topic ?? body.brief ?? '').trim()
       if (!topic) return json(res, 400, { error: tr('先给一个选题') })
       let single = null

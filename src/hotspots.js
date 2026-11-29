@@ -50,7 +50,27 @@ export function hotspotQueries(settings = {}, positioning = {}, date = new Date(
   return [...new Set(list.filter(Boolean))].slice(0, 4)
 }
 
-export async function searchBing(query, fetchImpl = fetch) {
+async function searchSogou(query, fetchImpl = fetch) {
+  const url = `https://www.sogou.com/web?query=${encodeURIComponent(query)}`
+  const res = await fetchImpl(url, { headers: { 'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/120 Safari/537.36' }, signal: AbortSignal.timeout(10000) })
+  if (!res.ok) throw new Error(`搜索失败：${res.status}`)
+  const html = await res.text()
+  const items = []
+  const re = /<h3[^>]*class="[^"]*vr-title[^"]*"[^>]*>[\s\S]*?<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g
+  for (const match of html.matchAll(re)) {
+    const link = decode(match[1])
+    const title = decode(clean(match[2], 120))
+    if (!title || !link || /sogou\.com\/web/.test(link)) continue
+    const at = html.indexOf(match[0])
+    const after = html.slice(at + match[0].length, at + match[0].length + 2000)
+    const desc = decode(clean(/<div[^>]*class="[^"]*(?:base-ellipsis|summary)[^"]*"[^>]*>([\s\S]*?)<\/div>/.exec(after)?.[1], 300))
+    items.push({ title, summary: desc, url: link, publishedAt: '', query })
+    if (items.length >= 8) break
+  }
+  return items
+}
+
+async function searchBingFallback(query, fetchImpl) {
   const url = `https://www.bing.com/search?q=${encodeURIComponent(query)}&format=rss`
   const res = await fetchImpl(url, { headers: { 'user-agent': 'Mozilla/5.0 YoutulhWorkbench/1.0' }, signal: AbortSignal.timeout(8000) })
   if (!res.ok) throw new Error(`搜索失败：${res.status}`)
@@ -65,6 +85,26 @@ export async function searchBing(query, fetchImpl = fetch) {
     if (title && link) items.push({ title, summary: desc, url: link, publishedAt: date, query })
   }
   return items
+}
+
+export async function searchWeb(web, query, signal) {
+  if (!web?.search) throw new Error('DSH web search 不可用')
+  const res = await web.search({ query, maxResults: 8 }, signal ?? AbortSignal.timeout(20000))
+  return (res?.sources ?? []).map(source => ({
+    title: source.title || source.url,
+    summary: source.snippet || source.summary || '',
+    url: source.url,
+    publishedAt: source.publishedAt || '',
+    query,
+  })).filter(row => row.title && row.url)
+}
+
+export async function searchBing(query, fetchImpl = fetch) {
+  try {
+    const items = await searchSogou(query, fetchImpl)
+    if (items.length) return items
+  } catch { /* 搜狗失败再试必应 */ }
+  return searchBingFallback(query, fetchImpl)
 }
 
 const KIND = [
