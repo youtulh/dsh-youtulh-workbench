@@ -1,6 +1,6 @@
 // 前台只做一件事：今天拍这条。念稿、复制标题标签、点「我拍好了」。
 import React from 'react'
-import { adoptScript, fetchTodayScripts, hideHotspot, saveSettings, setDesk, toast, updateContentRow, useDesk } from './desk.js'
+import { adoptScript, fetchTodayScripts, saveSettings, setDesk, toast, updateContentRow, useDesk } from './desk.js'
 import { t, useLang } from './i18n.js'
 import { OnboardingWizard } from './onboarding.jsx'
 import { Icon } from './ui.jsx'
@@ -121,7 +121,6 @@ export function WelcomeView() {
               : current.hotspot
                 ? t('最近有热点，但这条没用到')
                 : t('这段时间没找到可用热点，按原逻辑出')}
-            {current.hotspot && current.hotspotUsed ? <button type="button" className="md-inline-link" onClick={() => hideHotspot(current.hotspot.id).then(() => load(true)).catch(err => toast(err.message, { error: true }))}>{t('今天不用')}</button> : null}
           </p>
           {current.warnings?.length ? <p className="md-today2-error">{t('红线已自动改：{list}', { list: current.warnings.join('、') })}</p> : null}
           <footer className="md-today2-actions">
