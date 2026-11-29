@@ -439,14 +439,15 @@ export function todayTopicsPrompt(state, leads = [], count = 3, extra = {}) {
     grade: text(row.grade, 20),
   })).filter(row => row.pain)
   const pains = recent.map(row => row.pain).join('；') || (state?.painPoints ?? []).slice(0, 5).join('；')
-  const spark = [extra.inspiration && `老师今天想讲：${extra.inspiration}`, extra.timeNode && `当前节点：${extra.timeNode}`, extra.hotspot && `最近可用的真实背景（只在相关时用，不编）：${extra.hotspot.title}（${extra.hotspot.source}${extra.hotspot.freshness ? `，${extra.hotspot.freshness}` : ''}）。`, extra.exclude?.length && `上次已经出过这些选题，这次必须换角度、不要重复：${extra.exclude.join('；')}`].filter(Boolean).join('\n')
+  const spark = [extra.inspiration && `老师今天想讲：${extra.inspiration}`, extra.timeNode && `当前节点：${extra.timeNode}`, extra.hotspot && `最近可用的真实背景（只在相关时用，不编）：${extra.hotspot.title}（${extra.hotspot.source}${extra.hotspot.freshness ? `，${extra.hotspot.freshness}` : ''}）。`, extra.exclude?.length && `最近已经出过这些选题，这次必须换角度、不要重复：${extra.exclude.join('；')}`].filter(Boolean).join('\n')
   const system = `你在帮补课老师决定「今天拍什么」。只出 ${count} 条选题，必须跟最近家长问的卡点对得上。
 ${settingBlock(state)}
 ${spark}
 最近家长问的：${pains || '还没记录，按设定里的目标家长出'}
 选题规则：
 - 每条一句话，12-24 字，像家长会说的话；
-- 必须带一个具体场景：分数、章节、哪类孩子；
+- 必须带一个具体场景：章节、哪类孩子、家长误区；不要每条都写分数；
+- 同一批最多 1 条出现具体分数/时间；上次用过的数字、时间、模块不许再用；
 - 不要「如何提高成绩」「学好化学的五个方法」这种通用题；
 - 3 条分别从：具体卡点 / 家长误区 / 考试或本地场景 切入；
 - 只输出 JSON：{"topics":[{"topic":"选题","source":"来自哪条家长原话"}]}`
@@ -464,8 +465,8 @@ export function localTodayTopics(state, leads = [], count = 3, extra = {}) {
   const subject = text(p.subject, 10) || '这门课'
   const recent = (leads ?? []).slice(0, 5).map(row => text(row.painPoint || row.raw, 80)).filter(Boolean)
   const exclude = new Set((extra.exclude ?? []).map(row => text(row, 80)))
-  const seeds = [extra.inspiration, ...(recent.length ? recent : (state?.painPoints ?? []).slice(0, 5))].filter(row => row && !exclude.has(text(row, 80)))
-  const fallback = [`${grade}${subject}卡在中间分，先补哪一章`, `孩子上课听懂了，一做题就不会`, `${grade}家长最容易忽略的一个断层`]
+  const seeds = [extra.inspiration, ...(recent.length ? recent : (state?.painPoints ?? []).slice(0, 5))].filter(row => row && !exclude.has(text(row, 80)) && !(extra.bannedAnchors ?? []).some(anchor => String(row).includes(anchor)))
+  const fallback = [`${grade}${subject}卡在中间分，先补哪一章`, `孩子上课听懂了，一做题就不会`, `${grade}家长最容易忽略的一个断层`, `家长越催，${grade}孩子越不想学`]
   const topics = []
   for (const seed of seeds) {
     const short = text(seed, 24)

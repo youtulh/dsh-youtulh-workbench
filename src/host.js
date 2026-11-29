@@ -26,6 +26,7 @@ import { normalizeExtractedQuestions, selectBankQuestions, specFromBank } from '
 import { parseBrief } from './brief.js'
 import { hotspotQueries, inferTimeNode, searchBing, summarizeHotspots } from './hotspots.js'
 import { hotspotPhase } from './exam-window.js'
+import { pickDiverseTopics, topicAnchors } from './topic-variety.js'
 import { fixScript } from './redlines.js'
 import { LAYOUT, backupWorkspace, contentKey, appendLead, archiveTopics, batchId, dayStamp, ensureLayout, folderName, leadLessons, listBackups, listTree, parseVoiceSamples, readAccounts, readContent, readLeads, readSettingsMarkdown, readTable, readVoiceSamples, recordContent, removeContent, removeLeadRow, resolveRoot, restoreWorkspace, updateContent, updateLeadRow, writeAccounts, writeSettingsMarkdown } from './workspace.js'
 import { applyOps, newId } from './ops.js'
@@ -283,6 +284,18 @@ async function extractZipChat(zipFile) {
     for (const name of images) chunks.push(await ocrChatImage(join(dir, name)))
     return chunks.filter(Boolean).join('\n--- 下一张截图 ---\n')
   } finally { rm(dir, { recursive: true, force: true }).catch(() => {}) }
+}
+
+const topicHistoryFile = root => join(root, LAYOUT.data, '选题历史.json')
+
+async function readTopicHistory(root) {
+  try { return JSON.parse(await readFile(topicHistoryFile(root), 'utf8')) } catch { return [] }
+}
+
+async function recordTopicHistory(root, topics) {
+  const old = await readTopicHistory(root)
+  const rows = topics.map(row => ({ topic: row.topic, at: new Date().toISOString() }))
+  await writeFile(topicHistoryFile(root), JSON.stringify([...rows, ...(Array.isArray(old) ? old : [])].slice(0, 60), null, 2)).catch(() => {})
 }
 
 const hotCacheFile = root => join(root, LAYOUT.data, '热点.json')
@@ -1132,8 +1145,11 @@ ${analysis.riskNote}
       const cacheFile = join(root, LAYOUT.data, '今日稿.json')
       const settings = await desk.settings.read()
       const hotspot = await activeHotspot(root, state, settings)
-      const extra = { inspiration: settings.inspiration ?? '', timeNode: settings.timeNode ?? '', hotspot, exclude: Array.isArray(body.exclude) ? body.exclude.map(row => String(row)).slice(0, 10) : [] }
-      const cacheKey = JSON.stringify({ p: state.positioning ?? {}, pains: state.painPoints ?? [], extra, date: dayStamp() })
+      const history = await readTopicHistory(root)
+      const exclude = [...new Set([...(Array.isArray(body.exclude) ? body.exclude : []), ...(history ?? []).slice(0, 30).map(row => String(row.topic ?? ''))].filter(Boolean))].slice(0, 40)
+      const bannedAnchors = [...new Set((history ?? []).slice(0, 40).flatMap(row => topicAnchors(row.topic)))]
+      const extra = { inspiration: settings.inspiration ?? '', timeNode: settings.timeNode ?? '', hotspot, exclude, bannedAnchors }
+      const cacheKey = JSON.stringify({ p: state.positioning ?? {}, pains: state.painPoints ?? [], date: dayStamp() })
       try {
         const cached = JSON.parse(await readFile(cacheFile, 'utf8'))
         if (!body.force && cached?.key === cacheKey && Array.isArray(cached.scripts) && cached.scripts.length) return json(res, 200, { ...cached, cached: true })
@@ -1147,6 +1163,11 @@ ${analysis.riskNote}
         topics = normalizeTodayTopics(extractJson(raw), 3)
       } catch { /* 本地 */ }
       if (!topics.length) topics = localTodayTopics(state, leads, 3, extra)
+      topics = pickDiverseTopics(topics, history, 3)
+      if (topics.length < 3) {
+        const more = localTodayTopics(state, leads, 3, { ...extra, exclude: [...exclude, ...topics.map(row => row.topic)] })
+        topics = pickDiverseTopics([...topics, ...more], history, 3)
+      }
       const scripts = await Promise.all(topics.slice(0, 3).map(async (item, index) => {
         let single = null
         try {
@@ -1159,6 +1180,7 @@ ${analysis.riskNote}
         if (hotspot && single.hotspotUsed === undefined) single.hotspotUsed = `${single.script} ${single.title}`.includes(hotspot.title.slice(0, 8))
         return { id: `today-${Date.now()}-${index}`, topic: item.topic, source: item.source || '', hotspot, ...single }
       }))
+      await recordTopicHistory(root, topics)
       const payload = { key: cacheKey, date: dayStamp(), scripts, hotspot, source: 'today' }
       writeFile(cacheFile, JSON.stringify(payload)).catch(() => {})
       return json(res, 200, payload)
