@@ -486,7 +486,7 @@ export function singleScriptPrompt(state, topic, lessons = '', samples = [], hot
   const base = scriptPrompt(state, topic, lessons, samples)
   return {
     system: `${base.system}
-${hotspot ? `最近可用的真实背景（只放在开头或接情绪处，不改六段结构；必须带来源，不编）：${hotspot.title}（${hotspot.source}${hotspot.freshness ? `，${hotspot.freshness}` : ''}）。` : ''}
+${hotspot ? `最近可用的真实背景（只放在开头或接情绪处，不改六段结构；必须带来源，不编）：${hotspot.title}（${hotspot.source}${hotspot.freshness ? `，${hotspot.freshness}` : ''}）。\n口播里不要念来源标题、文件名、报告名，也不要写「某某分析里提到」；把事实转成家长能听懂的话，比如「这次期中看下来，离子反应丢分很集中」。来源只放在稿子下面的说明里。` : ''}
 只要 1 条，不要 3 个版本。
 另外给两句给老师看的说明：
 - hookWhy：这条开头为什么能留住家长，1 句，具体说用了什么场景/分数/判断；

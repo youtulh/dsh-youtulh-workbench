@@ -150,3 +150,13 @@ export function hotspotBlock(hotspot) {
   const when = hotspot.freshness ? `，${hotspot.freshness}` : ''
   return `最近可用背景（只在相关时用，不要编）：${hotspot.title}（${hotspot.source}${when}${hotspot.publishedAt ? `，${hotspot.publishedAt}` : ''}）。家长焦虑点：${hotspot.anxiety}`
 }
+
+
+/** 口播里不要把来源标题/报告名念出来；来源只留在老师看的说明行。 */
+export function naturalizeHotspotCopy(text, hotspot) {
+  let value = String(text ?? '')
+  if (hotspot?.title && hotspot.title.length >= 8) value = value.split(hotspot.title).join('这次期中')
+  value = value.replace(/20\d{2}\s*[至到\-—]\s*20\d{2}\s*学年度[^，。；\n]{0,60}(?:分析|报告)[^，。；\n]{0,20}(?:提到|显示|指出)/g, '这次期中看下来')
+  value = value.replace(/(?:考情分析|试卷分析|质量分析|分析报告)(?:里)?(?:也)?(?:提到|显示|指出)/g, '这次期中看下来')
+  return value
+}

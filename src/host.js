@@ -24,7 +24,7 @@ import { leadAnalyzePrompt, localAnalyzedLead, normalizeAnalyzedLeads } from './
 import { listPapers, listQuestions, removeQuestion, savePaper, savePaperFile, savePaperText, saveQuestions, updateQuestion } from './bank-store.js'
 import { normalizeExtractedQuestions, selectBankQuestions, specFromBank } from './question-bank.js'
 import { parseBrief } from './brief.js'
-import { hotspotQueries, inferTimeNode, searchBing, searchWeb, summarizeHotspots } from './hotspots.js'
+import { hotspotQueries, inferTimeNode, naturalizeHotspotCopy, searchBing, searchWeb, summarizeHotspots } from './hotspots.js'
 import { hotspotPhase } from './exam-window.js'
 import { pickDiverseTopics, topicAnchors } from './topic-variety.js'
 import { fixScript } from './redlines.js'
@@ -1186,6 +1186,7 @@ ${analysis.riskNote}
         } catch { /* 本地 */ }
         if (!single) single = normalizeSingle(localSingle(state, item.topic))
         single = fixScript(single)
+        if (hotspot) single.script = naturalizeHotspotCopy(single.script, hotspot)
         if (hotspot && single.hotspotUsed === undefined) single.hotspotUsed = `${single.script} ${single.title}`.includes(hotspot.title.slice(0, 8))
         return { id: `today-${Date.now()}-${index}`, topic: item.topic, source: item.source || '', hotspot, ...single }
       }))
@@ -1212,6 +1213,7 @@ ${analysis.riskNote}
       } catch { /* 本地兜底 */ }
       if (!single) single = normalizeSingle(localSingle(state, topic))
       single = fixScript(single)
+      if (hotspot) single.script = naturalizeHotspotCopy(single.script, hotspot)
       if (hotspot && single.hotspotUsed === undefined) single.hotspotUsed = `${single.script} ${single.title}`.includes(hotspot.title.slice(0, 8))
       return json(res, 200, { single, hotspot, source })
     }
