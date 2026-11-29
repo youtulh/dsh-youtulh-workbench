@@ -11,7 +11,7 @@ import { createTools } from './tools.js'
 import { LEGACY_SAMPLES, STYLE_VERSION, styleMarkdown } from './style-guide.js'
 import { buildLessonBlock, rescore, writeLessonMarkdown } from './lessons.js'
 import { localSuggestions, normalizeSuggestions, suggestPrompts } from './suggest.js'
-import { fillTopicAngles, guessTopicAngle, improvePrompt, leadPack, localSingle, localTodayTopics, localTopics, localVariants, normalizeBrief, normalizeImprove, normalizeSingle, normalizeTodayTopics, normalizeTopicEntries, normalizeVariants, singleScriptPrompt, todayTopicsPrompt, topicsPrompt, variantsPrompt } from './topics.js'
+import { naturalizeCta, fillTopicAngles, guessTopicAngle, improvePrompt, leadPack, localSingle, localTodayTopics, localTopics, localVariants, normalizeBrief, normalizeImprove, normalizeSingle, normalizeTodayTopics, normalizeTopicEntries, normalizeVariants, singleScriptPrompt, todayTopicsPrompt, topicsPrompt, variantsPrompt } from './topics.js'
 import { CHANNELS, appendCase, appendChat, chatLessons, chatPrompt, chatRevisePrompt, localChat, normalizeChat, readCases, readChats, readPlatformWords, removeCase, removeChat, updateCase, updateChatRow, writePlatformWords } from './chat.js'
 import { appendFeedback, feedbackPrompt, localFeedback, readFeedback, removeFeedback } from './feedback.js'
 import { decodeResult, localDiagnostic, normalizeDiagnostic, scoreDiagnostic, compareScores, encodeResult } from './diagnostics.js'
@@ -1186,6 +1186,8 @@ ${analysis.riskNote}
         } catch { /* 本地 */ }
         if (!single) single = normalizeSingle(localSingle(state, item.topic))
         single = fixScript(single)
+        single.script = naturalizeCta(single.script)
+        single.dm = naturalizeCta(single.dm)
         if (hotspot) single.script = naturalizeHotspotCopy(single.script, hotspot)
         if (hotspot && single.hotspotUsed === undefined) single.hotspotUsed = `${single.script} ${single.title}`.includes(hotspot.title.slice(0, 8))
         return { id: `today-${Date.now()}-${index}`, topic: item.topic, source: item.source || '', hotspot, ...single }
@@ -1213,6 +1215,8 @@ ${analysis.riskNote}
       } catch { /* 本地兜底 */ }
       if (!single) single = normalizeSingle(localSingle(state, topic))
       single = fixScript(single)
+      single.script = naturalizeCta(single.script)
+      single.dm = naturalizeCta(single.dm)
       if (hotspot) single.script = naturalizeHotspotCopy(single.script, hotspot)
       if (hotspot && single.hotspotUsed === undefined) single.hotspotUsed = `${single.script} ${single.title}`.includes(hotspot.title.slice(0, 8))
       return json(res, 200, { single, hotspot, source })

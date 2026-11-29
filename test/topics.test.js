@@ -249,7 +249,7 @@ test('内容 prompt 把引流做成硬要求：选题能带动作，口播结尾
 })
 
 
-test('每条口播都带引流包：评论区不写加微信，私信先看卷子', () => {
+test('每条口播都带引流包：评论区不写加微信，私信给补漏清单', () => {
   const state = { positioning: { subject: '化学', grade: '高一', city: '北京', proof: '带过 3 届高三', entry: '物质的量' }, painPoints: [] }
   const variants = localVariants(state, '期中 58 分先补哪')
   assert.equal(variants.length, 3)
@@ -257,7 +257,7 @@ test('每条口播都带引流包：评论区不写加微信，私信先看卷�
     assert.ok(row.comment)
     assert.ok(row.dm)
     assert.doesNotMatch(row.comment, /加微信|微信号/)
-    assert.match(row.dm, /卷子/)
+    assert.match(row.dm, /补漏清单|诊断/)
   }
   const normalized = normalizeScript({ title: 't', script: 's', comment: 'c', dm: 'd' })
   assert.equal(normalized.comment, 'c')

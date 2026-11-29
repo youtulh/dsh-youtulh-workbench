@@ -237,7 +237,7 @@ ${settingBlock(state)}${pains.length ? `\n家长常愁的：${pains.join('、')}
 - 标题 1 个：具体、有钩子，不超过 24 字，用家长会说的话，带上人群或分数或地名
 - 口播稿 45 到 60 秒，一句话一行、按气口断句
 - 标签 5 个，不带 # 号，中文，含科目、年级，再加一个地区词或考试词
-- 结尾留一个很轻的引流动作：比如「想判断孩子卡在哪的，评论区说一声」或「私信我，我帮你看一眼卷子」；不报价、不留联系方式、不承诺提分
+- 结尾留一个很轻的引流动作：比如「想判断孩子卡在哪的，评论区说一声」或「私信我「诊断」，我给你一份补漏清单」；不要写「把卷子发我」「发试卷」，不报价、不留联系方式、不承诺提分
 ${cityRule(state)}
 ${styleBlock(samples)}
 严格按上面那个六段结构写，六段都要有，顺序不要换。${lessons}
@@ -264,7 +264,7 @@ export function leadPack(state, topic, variant = {}) {
   const entry = shorten(text(p.entry, 30), 16) || '孩子卡在哪一章'
   const proof = text(p.proof, 30)
   const comment = text(variant.comment, 300) || `想判断孩子是不是「${title}」这种情况的家长，评论区说一声，我按顺序回。`
-  const dm = text(variant.dm, 400) || `家长您好，我是${who}老师${proof ? `，${proof}` : ''}。先别急着报课，把孩子最近一张卷子发我，我看看他卡在${entry}哪一步，再告诉你先补哪块。`
+  const dm = text(variant.dm, 400) || `家长您好，我是${who}老师${proof ? `，${proof}` : ''}。先别急着报课。你回我「诊断」，我给孩子一份补漏清单，看看他卡在${entry}哪一步，再告诉你先补哪块。`
   return { comment, dm }
 }
 
@@ -298,7 +298,7 @@ export function localScript(state, topic) {
     tr('后面还有几步，得看孩子具体卡在哪，一句两句说不清。'),
     // 6 复述 + 动作
     tr('这两步做完，你大概就知道孩子卡在哪了。'),
-    tr('想知道具体卡在哪一章、后面那几步怎么做，私信我「诊断」两个字。'),
+    tr('想知道具体卡在哪一章、后面那几步怎么做，私信我「诊断」，我给你一份补漏清单。'),
   ]
   return {
     title: topic,
@@ -349,7 +349,7 @@ ${given}
 三个版本的标题不能一样，开头第一句不能一样，但都要严格按上面的六段结构和红线写。
 每个版本再配两条发布时用的话：
 - comment：视频下面置顶的评论，引导家长评论或私信，不写「加微信」「微信号」「价格」；
-- dm：家长私信你时你回的第一句，先看卷子/判断卡点，不报价。
+- dm：家长私信你时你回的第一句，先给补漏清单/判断卡点，不要让对方发卷子，不报价。
 三条视频的 comment / dm 不能写成同一句，要和各自内容对得上。
 
 只输出 JSON：{"variants":[{"title":"…","script":"…","tags":["…"],"comment":"…","dm":"…"},{"title":"…","script":"…","tags":["…"],"comment":"…","dm":"…"},{"title":"…","script":"…","tags":["…"],"comment":"…","dm":"…"}]}`,
@@ -479,6 +479,15 @@ export function localTodayTopics(state, leads = [], count = 3, extra = {}) {
     topics.push({ topic: text, source: '按你的设定' })
   }
   return topics.slice(0, count)
+}
+
+/** 把「把卷子发我/发试卷」这一类结尾，改成先给补漏清单/做诊断。 */
+export function naturalizeCta(text) {
+  return String(text ?? '')
+    .replace(/(?:把|将)?(?:孩子)?(?:最近)?(?:的)?(?:一张)?(?:卷子|试卷)(?:发|给)(?:我|过来)/g, '私信「诊断」')
+    .replace(/我(?:帮|给)你(?:看|看看)(?:一眼)?(?:孩子)?的?(?:卷子|试卷)/g, '我给你一份补漏清单')
+    .replace(/发(?:你|给您)?(?:一份)?(?:卷子|试卷)/g, '发你一份补漏清单')
+    .replace(/先看(?:一下)?(?:孩子)?的?(?:卷子|试卷)/g, '先给孩子做一次诊断')
 }
 
 /** 一条稿 + 两行说明：开头为什么留人、结尾引导要不要说。 */
