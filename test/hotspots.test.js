@@ -38,3 +38,20 @@ test('城市写法不同也能提出干净城市名', async () => {
   assert.equal(normalizeCity('北京线上3-6人小班'), '北京')
   assert.match(hotspotQueries({ timeNode: '期中' }, { city: '深圳小班', grade: '初二', subject: '数学' })[0], /^深圳 /)
 })
+
+test('考后 14 天窗口：11 月底借期中，12 月中过期', async () => {
+  const { hotspotPhase } = await import('../src/exam-window.js')
+  const now = hotspotPhase(new Date('2026-11-29T00:00:00+08:00'))
+  assert.equal(now.node, '期中')
+  assert.equal(now.phase, 'post')
+  assert.ok(now.ageDays >= 1)
+  assert.equal(hotspotPhase(new Date('2026-12-10T00:00:00+08:00')), null)
+})
+
+test('考前搜时间，考后搜分析', async () => {
+  const { hotspotQueries } = await import('../src/hotspots.js')
+  const pre = hotspotQueries({}, { city: '北京', grade: '高一', subject: '化学' }, new Date('2026-10-15T00:00:00+08:00'))
+  const post = hotspotQueries({}, { city: '北京', grade: '高一', subject: '化学' }, new Date('2026-11-29T00:00:00+08:00'))
+  assert.ok(pre.join(' ').includes('时间'))
+  assert.ok(post.join(' ').includes('试卷分析'))
+})

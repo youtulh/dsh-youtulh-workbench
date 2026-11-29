@@ -439,7 +439,7 @@ export function todayTopicsPrompt(state, leads = [], count = 3, extra = {}) {
     grade: text(row.grade, 20),
   })).filter(row => row.pain)
   const pains = recent.map(row => row.pain).join('；') || (state?.painPoints ?? []).slice(0, 5).join('；')
-  const spark = [extra.inspiration && `老师今天想讲：${extra.inspiration}`, extra.timeNode && `当前节点：${extra.timeNode}`, extra.hotspot && `今天可用的真实背景（只在相关时用，不编）：${extra.hotspot.title}（${extra.hotspot.source}）。`, extra.exclude?.length && `上次已经出过这些选题，这次必须换角度、不要重复：${extra.exclude.join('；')}`].filter(Boolean).join('\n')
+  const spark = [extra.inspiration && `老师今天想讲：${extra.inspiration}`, extra.timeNode && `当前节点：${extra.timeNode}`, extra.hotspot && `最近可用的真实背景（只在相关时用，不编）：${extra.hotspot.title}（${extra.hotspot.source}${extra.hotspot.freshness ? `，${extra.hotspot.freshness}` : ''}）。`, extra.exclude?.length && `上次已经出过这些选题，这次必须换角度、不要重复：${extra.exclude.join('；')}`].filter(Boolean).join('\n')
   const system = `你在帮补课老师决定「今天拍什么」。只出 ${count} 条选题，必须跟最近家长问的卡点对得上。
 ${settingBlock(state)}
 ${spark}
@@ -485,7 +485,7 @@ export function singleScriptPrompt(state, topic, lessons = '', samples = [], hot
   const base = scriptPrompt(state, topic, lessons, samples)
   return {
     system: `${base.system}
-${hotspot ? `今天可用的真实背景（只放在开头或接情绪处，不改六段结构；必须带来源，不编）：${hotspot.title}（${hotspot.source}）。` : ''}
+${hotspot ? `最近可用的真实背景（只放在开头或接情绪处，不改六段结构；必须带来源，不编）：${hotspot.title}（${hotspot.source}${hotspot.freshness ? `，${hotspot.freshness}` : ''}）。` : ''}
 只要 1 条，不要 3 个版本。
 另外给两句给老师看的说明：
 - hookWhy：这条开头为什么能留住家长，1 句，具体说用了什么场景/分数/判断；

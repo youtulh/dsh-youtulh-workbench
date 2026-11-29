@@ -25,6 +25,7 @@ import { listPapers, listQuestions, removeQuestion, savePaper, savePaperFile, sa
 import { normalizeExtractedQuestions, selectBankQuestions, specFromBank } from './question-bank.js'
 import { parseBrief } from './brief.js'
 import { hotspotQueries, inferTimeNode, searchBing, summarizeHotspots } from './hotspots.js'
+import { hotspotPhase } from './exam-window.js'
 import { fixScript } from './redlines.js'
 import { LAYOUT, backupWorkspace, contentKey, appendLead, archiveTopics, batchId, dayStamp, ensureLayout, folderName, leadLessons, listBackups, listTree, parseVoiceSamples, readAccounts, readContent, readLeads, readSettingsMarkdown, readTable, readVoiceSamples, recordContent, removeContent, removeLeadRow, resolveRoot, restoreWorkspace, updateContent, updateLeadRow, writeAccounts, writeSettingsMarkdown } from './workspace.js'
 import { applyOps, newId } from './ops.js'
@@ -292,23 +293,28 @@ async function readHotCache(root) {
 
 async function ensureHotspots(root, state, settings, force = false) {
   const p = state?.positioning ?? {}
-  const key = JSON.stringify({ city: p.city ?? '', grade: p.grade ?? '', subject: p.subject ?? '', district: settings.district ?? '', timeNode: settings.timeNode || inferTimeNode(), date: dayStamp() })
+  const now = new Date()
+  const phase = hotspotPhase(now)
+  const today = dayStamp()
+  const key = JSON.stringify({ city: p.city ?? '', grade: p.grade ?? '', subject: p.subject ?? '', node: phase?.node ?? '', phase: phase?.phase ?? '', expiresAt: phase?.expiresAt ?? '' })
   const cached = await readHotCache(root)
-  if (!force && cached?.key === key && Array.isArray(cached.items) && cached.items.length && Date.now() - Date.parse(cached.fetchedAt) < 12 * 3600 * 1000) return cached
-  const effective = { ...settings, timeNode: settings.timeNode || inferTimeNode() }
-  const queries = hotspotQueries(effective, p)
+  const alive = (cached?.items ?? []).filter(item => !item.expiresAt || item.expiresAt >= today)
+  if (!force && cached?.key === key && alive.length) return { ...cached, items: alive }
+  const effective = { ...settings, timeNode: settings.timeNode || phase?.node || inferTimeNode(now) }
+  const queries = hotspotQueries(effective, p, now)
   const settled = await Promise.allSettled(queries.map(query => searchBing(query)))
   const raw = settled.flatMap(row => row.status === 'fulfilled' ? row.value : [])
-  const items = summarizeHotspots(raw, { city: p.city ?? '', grade: p.grade ?? '' })
+  const items = summarizeHotspots(raw, { city: p.city ?? '', grade: p.grade ?? '', date: now })
   const manual = (cached?.manual ?? []).slice(0, 10)
-  const next = { key, fetchedAt: new Date().toISOString(), items: [...manual, ...items].slice(0, 8), manual, hidden: cached?.hidden ?? [] }
+  const next = { key, fetchedAt: now.toISOString(), phase: phase ?? null, items: [...manual, ...items].slice(0, 8), manual, hidden: cached?.hidden ?? [] }
   await writeFile(hotCacheFile(root), JSON.stringify(next, null, 2)).catch(() => {})
   return next
 }
 
 async function activeHotspot(root, state, settings) {
   const cache = await ensureHotspots(root, state, settings)
-  return (cache.items ?? []).find(row => !(cache.hidden ?? []).includes(row.id)) ?? null
+  const today = dayStamp()
+  return (cache.items ?? []).find(row => (!row.expiresAt || row.expiresAt >= today) && !(cache.hidden ?? []).includes(row.id)) ?? null
 }
 
 function engineLabel(ctx) {

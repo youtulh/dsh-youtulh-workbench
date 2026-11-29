@@ -1,5 +1,7 @@
 // 地区热点：用 Bing RSS 搜公开结果，过滤出跟本地考情/政策/学校安排有关的条目。
 // 抓不到就返回空，让口播回到原逻辑；不编“内部消息”。
+import { hotspotPhase } from './exam-window.js'
+
 const clean = (value, max = 300) => String(value ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
 
 export function normalizeCity(value) {
@@ -23,22 +25,29 @@ export function inferTimeNode(date = new Date()) {
   return '期中 期末'
 }
 
-export function hotspotQueries(settings = {}, positioning = {}) {
+export function hotspotQueries(settings = {}, positioning = {}, date = new Date()) {
   const city = normalizeCity(positioning.city)
   const district = clean(settings.district, 20)
   const school = clean(settings.school, 30)
   const grade = clean(positioning.grade, 10)
   const subject = clean(positioning.subject, 10)
-  const node = clean(settings.timeNode, 20)
-  const year = new Date().getFullYear()
+  const phase = hotspotPhase(date)
+  const node = phase?.node || clean(settings.timeNode, 20) || '期中 期末'
+  const year = date.getFullYear()
   const place = [city, district].filter(Boolean).join(' ')
-  const list = [
-    `${place} ${grade} ${subject} ${node || '期中 期末'} 试卷 难度 分析 ${year}`,
-    `${place} ${grade} 期中 成绩 排名 家长 ${year}`,
-    `${place} ${year} 高考 政策 变化`,
-    school ? `${school} 期中 月考 安排` : '',
-  ].filter(Boolean)
-  return [...new Set(list)].slice(0, 4)
+  const base = `${place} ${grade} ${subject}`.trim()
+  let list = []
+  if (phase?.phase === 'pre') {
+    list = [`${base} ${node} 考试时间 范围 安排 ${year}`, `${place} ${grade} ${node} 复习 重点 ${year}`]
+  } else if (phase?.phase === 'during') {
+    list = [`${base} ${node} 试卷 答案 难度 ${year}`, `${place} ${grade} ${node} 作文 压轴题 ${year}`]
+  } else if (phase?.phase === 'post') {
+    list = [`${base} ${node} 试卷分析 丢分 ${year}`, `${place} ${grade} ${node} 成绩 排名 家长 ${year}`, `${base} 下一步 怎么补 ${year}`]
+  } else {
+    list = [`${base} 考情 命题 ${year}`, `${place} ${year} 高考 政策 变化`]
+  }
+  if (school) list.push(`${school} ${node} 安排`)
+  return [...new Set(list.filter(Boolean))].slice(0, 4)
 }
 
 export async function searchBing(query, fetchImpl = fetch) {
@@ -65,8 +74,9 @@ const KIND = [
   ['考情', /命题|难度|试卷|考情|平均分|排名/],
 ]
 
-export function summarizeHotspots(items = [], { city = '', grade = '' } = {}) {
+export function summarizeHotspots(items = [], { city = '', grade = '', date = new Date() } = {}) {
   const localCity = normalizeCity(city)
+  const phase = hotspotPhase(date)
   const out = []
   const seen = new Set()
   for (const item of items) {
@@ -97,5 +107,6 @@ export function summarizeHotspots(items = [], { city = '', grade = '' } = {}) {
 
 export function hotspotBlock(hotspot) {
   if (!hotspot) return ''
-  return `今日可用背景（只在相关时用，不要编）：${hotspot.title}（${hotspot.source}${hotspot.publishedAt ? `，${hotspot.publishedAt}` : ''}）。家长焦虑点：${hotspot.anxiety}`
+  const when = hotspot.freshness ? `，${hotspot.freshness}` : ''
+  return `最近可用背景（只在相关时用，不要编）：${hotspot.title}（${hotspot.source}${when}${hotspot.publishedAt ? `，${hotspot.publishedAt}` : ''}）。家长焦虑点：${hotspot.anxiety}`
 }

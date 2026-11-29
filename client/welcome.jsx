@@ -117,10 +117,10 @@ export function WelcomeView() {
           </div>
           <p className="md-today2-hot">
             {current.hotspotUsed && current.hotspot
-              ? t('今天借的势：{title} · {source}', { title: current.hotspot.title, source: current.hotspot.source })
+              ? t('最近借的势：{title} · {source}', { title: current.hotspot.title, source: current.hotspot.source })
               : current.hotspot
-                ? t('今天有热点，但这条没用到')
-                : t('今天没找到可用热点，按原逻辑出')}
+                ? t('最近有热点，但这条没用到')
+                : t('这段时间没找到可用热点，按原逻辑出')}
             {current.hotspot && current.hotspotUsed ? <button type="button" className="md-inline-link" onClick={() => hideHotspot(current.hotspot.id).then(() => load(true)).catch(err => toast(err.message, { error: true }))}>{t('今天不用')}</button> : null}
           </p>
           {current.warnings?.length ? <p className="md-today2-error">{t('红线已自动改：{list}', { list: current.warnings.join('、') })}</p> : null}
