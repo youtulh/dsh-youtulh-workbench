@@ -27,6 +27,7 @@ import { parseBrief } from './brief.js'
 import { hotspotQueries, inferTimeNode, naturalizeHotspotCopy, searchBing, searchWeb, summarizeHotspots } from './hotspots.js'
 import { hotspotPhase } from './exam-window.js'
 import { pickDiverseTopics, topicAnchors } from './topic-variety.js'
+import { fallbackTitle, isNaturalTitle, pickNaturalTitle } from './title-rules.js'
 import { fixScript } from './redlines.js'
 import { LAYOUT, backupWorkspace, contentKey, appendLead, archiveTopics, batchId, dayStamp, ensureLayout, folderName, leadLessons, listBackups, listTree, parseVoiceSamples, readAccounts, readContent, readLeads, readSettingsMarkdown, readTable, readVoiceSamples, recordContent, removeContent, removeLeadRow, resolveRoot, restoreWorkspace, updateContent, updateLeadRow, writeAccounts, writeSettingsMarkdown } from './workspace.js'
 import { applyOps, newId } from './ops.js'
@@ -1172,6 +1173,8 @@ ${analysis.riskNote}
         topics = normalizeTodayTopics(extractJson(raw), 3)
       } catch { /* 本地 */ }
       if (!topics.length) topics = localTodayTopics(state, leads, 3, extra)
+      topics = topics.filter(row => isNaturalTitle(row.topic))
+      if (!topics.length) topics = localTodayTopics(state, leads, 3, extra).filter(row => isNaturalTitle(row.topic))
       topics = pickDiverseTopics(topics, history, 3)
       if (topics.length < 3) {
         const more = localTodayTopics(state, leads, 3, { ...extra, exclude: [...exclude, ...topics.map(row => row.topic)] })
@@ -1190,6 +1193,7 @@ ${analysis.riskNote}
         single.dm = naturalizeCta(single.dm)
         if (hotspot) single.script = naturalizeHotspotCopy(single.script, hotspot)
         if (hotspot && single.hotspotUsed === undefined) single.hotspotUsed = `${single.script} ${single.title}`.includes(hotspot.title.slice(0, 8))
+        single.title = pickNaturalTitle(single.titleOptions, single.title) || fallbackTitle(state.positioning)
         return { id: `today-${Date.now()}-${index}`, topic: item.topic, source: item.source || '', hotspot, ...single }
       }))
       await recordTopicHistory(root, topics)
@@ -1219,6 +1223,7 @@ ${analysis.riskNote}
       single.dm = naturalizeCta(single.dm)
       if (hotspot) single.script = naturalizeHotspotCopy(single.script, hotspot)
       if (hotspot && single.hotspotUsed === undefined) single.hotspotUsed = `${single.script} ${single.title}`.includes(hotspot.title.slice(0, 8))
+      single.title = pickNaturalTitle(single.titleOptions, single.title) || fallbackTitle(state.positioning)
       return json(res, 200, { single, hotspot, source })
     }
     case 'scripts': {

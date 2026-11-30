@@ -445,8 +445,10 @@ ${settingBlock(state)}
 ${spark}
 最近家长问的：${pains || '还没记录，按设定里的目标家长出'}
 选题规则：
-- 每条一句话，12-24 字，像家长会说的话；
-- 必须带一个具体场景：章节、哪类孩子、家长误区；不要每条都写分数；
+- 每条一句话，12-24 字，像家长会问的一句话，不是文案金句，也不是老师教案；
+- 只写一个家长能确认的事实 + 一个没解开的疑问；
+- 不要编孩子动作（一翻就合上、一听就发呆、把书一推），不要写教学指令（先别讲、翻回上一章）；
+- 必须带一个具体对象：章节、哪类孩子、作业/考试状态；不要每条都写分数；
 - 同一批最多 1 条出现具体分数/时间；上次用过的数字、时间、模块不许再用；
 - 不要「如何提高成绩」「学好化学的五个方法」这种通用题；
 - 3 条分别从：具体卡点 / 家长误区 / 考试或本地场景 切入；
@@ -498,19 +500,33 @@ export function singleScriptPrompt(state, topic, lessons = '', samples = [], hot
     system: `${base.system}
 ${hotspot ? `最近可用的真实背景（只放在开头或接情绪处，不改六段结构；必须带来源，不编）：${hotspot.title}（${hotspot.source}${hotspot.freshness ? `，${hotspot.freshness}` : ''}）。\n口播里不要念来源标题、文件名、报告名，也不要写「某某分析里提到」；把事实转成家长能听懂的话，比如「这次期中看下来，离子反应丢分很集中」。来源只放在稿子下面的说明里。` : ''}
 只要 1 条，不要 3 个版本。
+另外给 3 个标题候选（titleOptions），标题规则：
+- 像家长会问的一句话，不是文案金句，也不是老师教案；
+- 只写一个家长能确认的事实 + 一个没解开的疑问；
+- 不要编孩子动作（一翻就合上、一听就发呆、把书一推）；
+- 不要写教学指令（先别讲、翻回上一章、应该这样补）；
+- 不要用「一……就……」硬凑因果；
+- 不要一句话塞三个动作或两个年级/章节；
+- 最好带年级/章节/分数/作业/考试中的一个具体对象。
+例如：
+好：高一化学，离子反应上课听懂了，作业还是不会
+好：期中57分，丢分集中在离子反应这一章
+好：氧化还原配平，孩子总在哪一步丢分
+坏：孩子一听离子反应就发呆，初三那几页方程式还没捡起来
+坏：期中卷子发下来，丢分的题先别讲，翻回上一章看看
 另外给两句给老师看的说明：
 - hookWhy：这条开头为什么能留住家长，1 句，具体说用了什么场景/分数/判断；
 - ctaAdvice：结尾现在这个引导要不要说，1 句；如果不说，说明理由；
 - hotspotUsed：这条稿子有没有真的用今天的热点背景；用了 true，没用 false；
 - hotspotReason：如果用了，指出用在哪一句。
-只输出 JSON：{"title":"…","script":"…","tags":["…"],"comment":"…","dm":"…","hookWhy":"…","ctaAdvice":"…","hotspotUsed":true,"hotspotReason":"用了哪句热点"}`,
+只输出 JSON：{"titleOptions":["…","…","…"],"title":"…","script":"…","tags":["…"],"comment":"…","dm":"…","hookWhy":"…","ctaAdvice":"…","hotspotUsed":true,"hotspotReason":"用了哪句热点"}`,
     user: `选题：${topic}`,
   }
 }
 
 export function normalizeSingle(json) {
   const row = normalizeScript(json)
-  return { ...row, hookWhy: text(json?.hookWhy, 160), ctaAdvice: text(json?.ctaAdvice, 160), hotspotUsed: Boolean(json?.hotspotUsed), hotspotReason: text(json?.hotspotReason, 160) }
+  return { ...row, titleOptions: (Array.isArray(json?.titleOptions) ? json.titleOptions : []).map(item => text(item, 40)).filter(Boolean).slice(0, 3), hookWhy: text(json?.hookWhy, 160), ctaAdvice: text(json?.ctaAdvice, 160), hotspotUsed: Boolean(json?.hotspotUsed), hotspotReason: text(json?.hotspotReason, 160) }
 }
 
 export function localSingle(state, topic) {
@@ -521,6 +537,7 @@ export function localSingle(state, topic) {
     ...pack,
     hotspotUsed: false,
     hotspotReason: '',
+    titleOptions: [base.title],
     hookWhy: `开头用「${topic}」这个具体场景，先把家长圈进来，再给结论。`,
     ctaAdvice: '结尾可以留「私信诊断」这个轻动作；不要报价、不要承诺提分。',
   }
