@@ -114,7 +114,7 @@ const KIND = [
   ['考情', /命题|难度|试卷|考情|平均分|排名/],
 ]
 
-export function summarizeHotspots(items = [], { city = '', grade = '', date = new Date() } = {}) {
+export function summarizeHotspots(items = [], { city = '', grade = '', subject = '', date = new Date() } = {}) {
   const localCity = normalizeCity(city)
   const phase = hotspotPhase(date)
   const out = []
@@ -125,6 +125,9 @@ export function summarizeHotspots(items = [], { city = '', grade = '', date = ne
     const hay = `${title} ${item.summary}`
     if (localCity && !hay.includes(localCity) && !/高考|中考|教育部|北京|上海|期中|期末|月考/.test(hay)) continue
     if (grade && !hay.includes(grade) && !/高考|中考|期中|期末|月考/.test(hay)) continue
+    const subjects = ['数学', '语文', '英语', '物理', '化学', '生物', '历史', '地理', '政治']
+    const mentioned = subjects.filter(name => hay.includes(name))
+    if (subject && mentioned.length && !mentioned.includes(subject)) continue
     const kind = KIND.find(([, re]) => re.test(hay))?.[0] ?? '考情'
     const anxiety = kind === '考试安排'
       ? '家长怕时间提前、复习节奏被打乱'
@@ -159,4 +162,17 @@ export function naturalizeHotspotCopy(text, hotspot) {
   value = value.replace(/20\d{2}\s*[至到\-—]\s*20\d{2}\s*学年度[^，。；\n]{0,60}(?:分析|报告)[^，。；\n]{0,20}(?:提到|显示|指出)/g, '这次期中看下来')
   value = value.replace(/(?:考情分析|试卷分析|质量分析|分析报告)(?:里)?(?:也)?(?:提到|显示|指出)/g, '这次期中看下来')
   return value
+}
+
+
+export function isHotspotRelevant(hotspot, positioning = {}) {
+  if (!hotspot) return false
+  const hay = `${hotspot.title ?? ''} ${hotspot.summary ?? ''}`
+  const subject = String(positioning.subject ?? '').trim()
+  const subjects = ['数学', '语文', '英语', '物理', '化学', '生物', '历史', '地理', '政治']
+  const mentioned = subjects.filter(name => hay.includes(name))
+  if (subject && mentioned.length && !mentioned.includes(subject)) return false
+  const grade = String(positioning.grade ?? '').trim()
+  if (grade && hotspot.grade && grade !== hotspot.grade) return false
+  return true
 }

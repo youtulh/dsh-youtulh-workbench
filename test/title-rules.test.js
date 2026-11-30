@@ -25,3 +25,9 @@ test('候选中优先选自然标题', () => {
   const picked = pickNaturalTitle(['孩子一听就发呆，一翻练习本就合上', '期中57分，丢分集中在离子反应'], '')
   assert.equal(picked, '期中57分，丢分集中在离子反应')
 })
+
+test('标题科目不能和选题冲突', async () => {
+  const { titleMatchesTopic } = await import('../src/title-rules.js')
+  assert.equal(titleMatchesTopic('初三物理二十多分，丢分集中在电学', '期中化学考得很烂'), false)
+  assert.equal(titleMatchesTopic('期中化学考得很烂，先补哪一章', '期中化学考得很烂'), true)
+})

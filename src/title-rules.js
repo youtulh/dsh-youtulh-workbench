@@ -29,3 +29,10 @@ export function fallbackTitle(positioning = {}) {
   const subject = String(positioning.subject ?? '').trim() || ''
   return `${grade}${subject}，这次考试卡在哪一章`.slice(0, 26)
 }
+
+const SUBJECTS = ['数学', '语文', '英语', '物理', '化学', '生物', '历史', '地理', '政治']
+export function titleMatchesTopic(title, topic) {
+  const inTitle = SUBJECTS.filter(name => String(title ?? '').includes(name))
+  const inTopic = SUBJECTS.filter(name => String(topic ?? '').includes(name))
+  return !(inTitle.length && inTopic.length && !inTitle.some(name => inTopic.includes(name)))
+}

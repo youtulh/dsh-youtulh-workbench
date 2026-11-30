@@ -24,10 +24,10 @@ import { leadAnalyzePrompt, localAnalyzedLead, normalizeAnalyzedLeads } from './
 import { listPapers, listQuestions, removeQuestion, savePaper, savePaperFile, savePaperText, saveQuestions, updateQuestion } from './bank-store.js'
 import { normalizeExtractedQuestions, selectBankQuestions, specFromBank } from './question-bank.js'
 import { parseBrief } from './brief.js'
-import { hotspotQueries, inferTimeNode, naturalizeHotspotCopy, searchBing, searchWeb, summarizeHotspots } from './hotspots.js'
+import { hotspotQueries, inferTimeNode, isHotspotRelevant, naturalizeHotspotCopy, searchBing, searchWeb, summarizeHotspots } from './hotspots.js'
 import { hotspotPhase } from './exam-window.js'
 import { pickDiverseTopics, topicAnchors } from './topic-variety.js'
-import { fallbackTitle, isNaturalTitle, pickNaturalTitle } from './title-rules.js'
+import { fallbackTitle, isNaturalTitle, pickNaturalTitle, titleMatchesTopic } from './title-rules.js'
 import { fixScript } from './redlines.js'
 import { LAYOUT, backupWorkspace, contentKey, appendLead, archiveTopics, batchId, dayStamp, ensureLayout, folderName, leadLessons, listBackups, listTree, parseVoiceSamples, readAccounts, readContent, readLeads, readSettingsMarkdown, readTable, readVoiceSamples, recordContent, removeContent, removeLeadRow, resolveRoot, restoreWorkspace, updateContent, updateLeadRow, writeAccounts, writeSettingsMarkdown } from './workspace.js'
 import { applyOps, newId } from './ops.js'
@@ -327,7 +327,7 @@ async function ensureHotspots(root, state, settings, force = false, ctx) {
     return searchBing(query)
   }))
   const raw = settled.flatMap(row => row.status === 'fulfilled' ? row.value : [])
-  const items = summarizeHotspots(raw, { city: p.city ?? '', grade: p.grade ?? '', date: now })
+  const items = summarizeHotspots(raw, { city: p.city ?? '', grade: p.grade ?? '', subject: p.subject ?? '', date: now })
   const manual = (cached?.manual ?? []).slice(0, 10)
   const next = { key, fetchedAt: now.toISOString(), phase: phase ?? null, items: [...manual, ...items].slice(0, 8), manual, hidden: cached?.hidden ?? [] }
   await writeFile(hotCacheFile(root), JSON.stringify(next, null, 2)).catch(() => {})
@@ -337,7 +337,7 @@ async function ensureHotspots(root, state, settings, force = false, ctx) {
 async function activeHotspot(root, state, settings, ctx) {
   const cache = await ensureHotspots(root, state, settings, false, ctx)
   const today = dayStamp()
-  return (cache.items ?? []).find(row => (!row.expiresAt || row.expiresAt >= today) && !(cache.hidden ?? []).includes(row.id)) ?? null
+  return (cache.items ?? []).find(row => (!row.expiresAt || row.expiresAt >= today) && !(cache.hidden ?? []).includes(row.id) && isHotspotRelevant(row, state.positioning)) ?? null
 }
 
 function engineLabel(ctx) {
@@ -1193,7 +1193,7 @@ ${analysis.riskNote}
         single.dm = naturalizeCta(single.dm)
         if (hotspot) single.script = naturalizeHotspotCopy(single.script, hotspot)
         if (hotspot && single.hotspotUsed === undefined) single.hotspotUsed = `${single.script} ${single.title}`.includes(hotspot.title.slice(0, 8))
-        single.title = pickNaturalTitle(single.titleOptions, single.title) || fallbackTitle(state.positioning)
+        single.title = pickNaturalTitle((single.titleOptions ?? []).filter(title => titleMatchesTopic(title, item.topic)), single.title) || fallbackTitle(state.positioning)
         return { id: `today-${Date.now()}-${index}`, topic: item.topic, source: item.source || '', hotspot, ...single }
       }))
       await recordTopicHistory(root, topics)
@@ -1223,7 +1223,7 @@ ${analysis.riskNote}
       single.dm = naturalizeCta(single.dm)
       if (hotspot) single.script = naturalizeHotspotCopy(single.script, hotspot)
       if (hotspot && single.hotspotUsed === undefined) single.hotspotUsed = `${single.script} ${single.title}`.includes(hotspot.title.slice(0, 8))
-      single.title = pickNaturalTitle(single.titleOptions, single.title) || fallbackTitle(state.positioning)
+      single.title = pickNaturalTitle((single.titleOptions ?? []).filter(title => titleMatchesTopic(title, topic)), single.title) || fallbackTitle(state.positioning)
       return json(res, 200, { single, hotspot, source })
     }
     case 'scripts': {

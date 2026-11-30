@@ -55,3 +55,10 @@ test('考前搜时间，考后搜分析', async () => {
   assert.ok(pre.join(' ').includes('时间'))
   assert.ok(post.join(' ').includes('试卷分析'))
 })
+
+test('热点跨科目不采用：化学老师不拿物理分析', async () => {
+  const { summarizeHotspots, isHotspotRelevant } = await import('../src/hotspots.js')
+  const items = [{ title: '2026年北京海淀初三期中数学、物理考情分析', summary: '物理电学失分最重', url: 'https://x' }]
+  assert.equal(summarizeHotspots(items, { city: '北京', grade: '初三', subject: '化学', date: new Date('2026-11-30') }).length, 0)
+  assert.equal(isHotspotRelevant({ title: '初三物理考情', summary: '电学' }, { grade: '初三', subject: '化学' }), false)
+})

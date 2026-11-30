@@ -500,6 +500,7 @@ export function singleScriptPrompt(state, topic, lessons = '', samples = [], hot
     system: `${base.system}
 ${hotspot ? `最近可用的真实背景（只放在开头或接情绪处，不改六段结构；必须带来源，不编）：${hotspot.title}（${hotspot.source}${hotspot.freshness ? `，${hotspot.freshness}` : ''}）。\n口播里不要念来源标题、文件名、报告名，也不要写「某某分析里提到」；把事实转成家长能听懂的话，比如「这次期中看下来，离子反应丢分很集中」。来源只放在稿子下面的说明里。` : ''}
 只要 1 条，不要 3 个版本。
+必须严格围绕给定选题和老师的科目/年级写；如果今天的热点背景是别的科目、别的年级或别的章节，直接忽略它（hotspotUsed=false），不许把化学改成物理、把高一改成初三。
 另外给 3 个标题候选（titleOptions），标题规则：
 - 像家长会问的一句话，不是文案金句，也不是老师教案；
 - 只写一个家长能确认的事实 + 一个没解开的疑问；
