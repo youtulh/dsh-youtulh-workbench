@@ -1,12 +1,13 @@
 // 前台只做一件事：今天拍这条。念稿、复制标题标签、点「我拍好了」。
 import React from 'react'
-import { adoptScript, fetchTodayScripts, saveSettings, setDesk, toast, updateContentRow, useDesk } from './desk.js'
+import { adoptScript, fetchTodayScripts, saveLibraryDraft, saveSettings, setDesk, toast, updateContentRow, useDesk } from './desk.js'
 import { t, useLang } from './i18n.js'
 import { OnboardingWizard } from './onboarding.jsx'
 import { Icon } from './ui.jsx'
 
 const MORE = [
   ['content', '做内容', '更多选题、自己写、完整三版'],
+  ['library', '文案库', '用这个存下来的文案，采用/不采用'],
   ['dm', '线索表', '上传聊天截图，整理线索'],
   ['diagnose', '出题', '题库、诊断卷'],
   ['students', '学生管理', '学生、班课、课次'],
@@ -44,7 +45,17 @@ export function WelcomeView() {
   const copy = (value) => {
     navigator.clipboard.writeText(value).then(() => toast(t('已复制')), () => toast(t('复制失败'), { error: true }))
   }
-  const copyPack = () => current && copy(`${current.title}\n${(current.tags ?? []).map(tag => `#${tag}`).join(' ')}`)
+  const copyPack = () => current && copy(`${current.title}\n${current.coverText ? `${current.coverText}\n` : ''}${(current.tags ?? []).map(tag => `#${tag}`).join(' ')}`)
+
+  const useThis = async () => {
+    if (!current) return
+    setBusy('use')
+    try {
+      const data = await saveLibraryDraft({ title: current.title, coverText: current.coverText ?? '', tags: current.tags ?? [], script: current.script, topic: current.topic })
+      toast(data.duplicated ? t('这条已经在文案库里了') : t('已放进文案库待定'))
+    } catch (err) { toast(err.message, { error: true }) }
+    setBusy('')
+  }
 
   const finish = async () => {
     if (!current) return
@@ -108,6 +119,7 @@ export function WelcomeView() {
           </article>
           <div className="md-today2-meta">
             <div><b>{t('标题')}</b><span>{current.title}</span></div>
+            <div><b>{t('封面文字')}</b><span>{current.coverText || '—'}</span></div>
             <div><b>{t('话题标签')}</b><span>{(current.tags ?? []).map(tag => `#${tag}`).join(' ')}</span></div>
             <button type="button" className="md-pill is-small" onClick={copyPack}>{t('复制标题和标签')}</button>
           </div>
@@ -124,7 +136,8 @@ export function WelcomeView() {
           </p>
           {current.warnings?.length ? <p className="md-today2-error">{t('红线已自动改：{list}', { list: current.warnings.join('、') })}</p> : null}
           <footer className="md-today2-actions">
-            <button type="button" className="md-pill is-primary" onClick={finish} disabled={busy === 'save'}>{busy === 'save' ? t('保存中…') : t('我拍好了')}</button>
+            <button type="button" className="md-pill is-primary" onClick={useThis} disabled={busy === 'use'}>{busy === 'use' ? t('保存中…') : t('用这个')}</button>
+            <button type="button" className="md-pill" onClick={finish} disabled={busy === 'save'}>{t('我拍好了')}</button>
             <button type="button" className="md-pill" onClick={() => { setIndex((index + 1) % Math.max(1, scripts.length)); setDir(''); setFeel(false) }}>{t('换一条')}</button>
             <button type="button" className="md-inline-link" onClick={() => load(true)} disabled={busy === 'load'}>{t('换一批')}</button>
           </footer>

@@ -4,6 +4,7 @@ import { CreateView } from './create.jsx'
 import { dispatchOps, loadDesk, setDesk, undo, useDesk } from './desk.js'
 import { DiagnosticsView } from './diagnostics.jsx'
 import { DmView } from './dm.jsx'
+import { LibraryView } from './library.jsx'
 import { setAppCtx } from './launch.js'
 import { SetupView } from './setup.jsx'
 import { StudentsView } from './students.jsx'
@@ -20,13 +21,14 @@ const PANEL_ID = 'media-desk'
 const NAV = [
   { id: 'home', label: '首页', icon: 'wall' },
   { id: 'content', label: '做内容', icon: 'pen' },
+  { id: 'library', label: '文案库', icon: 'folder' },
   { id: 'diagnose', label: '出题', icon: 'spark' },
   { id: 'dm', label: '线索表', icon: 'chat' },
   { id: 'students', label: '学生管理', icon: 'target' },
   { id: 'setup', label: '我的设定', icon: 'user' },
 ]
 
-const VIEWS = { home: WelcomeView, dm: DmView, diagnose: DiagnosticsView, students: StudentsView, content: CreateView, setup: SetupView }
+const VIEWS = { home: WelcomeView, dm: DmView, diagnose: DiagnosticsView, students: StudentsView, content: CreateView, library: LibraryView, setup: SetupView }
 
 function UpdateBadge() {
   const info = useVersionInfo()

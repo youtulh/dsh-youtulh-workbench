@@ -709,3 +709,16 @@ export function hideHotspot(id) {
 export function manualHotspot(payload) {
   return request('hotspots/manual', payload)
 }
+
+// 文案库：用这个 → 待定；采用/不采用
+export function fetchLibrary() {
+  return request('library')
+}
+
+export function saveLibraryDraft(draft) {
+  return request('library/use', draft)
+}
+
+export function decideLibraryDraft(id, decision) {
+  return request('library/decide', { id, decision })
+}

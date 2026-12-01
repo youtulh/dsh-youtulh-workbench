@@ -44,6 +44,7 @@ export function SetupView() {
   const [banText, setBanText] = React.useState('')
   const [wordsBusy, setWordsBusy] = React.useState(false)
   const [activeSection, setActiveSection] = React.useState(SECTIONS[0][0])
+  const [advanced, setAdvanced] = React.useState(false)
   const [backup, setBackup] = React.useState(null)
   const [backupBusy, setBackupBusy] = React.useState(false)
   const [backups, setBackups] = React.useState([])
@@ -194,13 +195,16 @@ export function SetupView() {
   }
 
   return (
-    <div className="md-page md-setup">
+    <div className={`md-page md-setup ${advanced ? "" : "is-simple"}`}>
       <header className="md-page-head">
         <div>
           <h1>{t('我的设定')}</h1>
           <p className="md-page-sub">{t('先定一类家长，再谈内容。做内容、记线索、学生管理都按这个来，以后随时能改。')}</p>
         </div>
-        <span className="md-setup-saved">{savedAt ? t('已保存 {time}', { time: savedAt }) : t('改完自动保存')}</span>
+        <div className="md-setup-head-actions">
+          <button type="button" className="md-inline-link" onClick={() => setAdvanced(value => !value)}>{advanced ? t('收起高级设定') : t('更多设定')}</button>
+          <span className="md-setup-saved">{savedAt ? t('已保存 {time}', { time: savedAt }) : t('改完自动保存')}</span>
+        </div>
       </header>
 
       <p className={`md-setup-status ${advice.ready ? 'is-ok' : ''}`}>

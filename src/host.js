@@ -28,6 +28,7 @@ import { hotspotQueries, inferTimeNode, isHotspotRelevant, naturalizeHotspotCopy
 import { hotspotPhase } from './exam-window.js'
 import { pickDiverseTopics, topicAnchors } from './topic-variety.js'
 import { fallbackTitle, isNaturalTitle, pickNaturalTitle, titleMatchesTopic } from './title-rules.js'
+import { addPending, decidePending, libraryView, selectTemplates, templatePromptBlock } from './library.js'
 import { fixScript } from './redlines.js'
 import { LAYOUT, backupWorkspace, contentKey, appendLead, archiveTopics, batchId, dayStamp, ensureLayout, folderName, leadLessons, listBackups, listTree, parseVoiceSamples, readAccounts, readContent, readLeads, readSettingsMarkdown, readTable, readVoiceSamples, recordContent, removeContent, removeLeadRow, resolveRoot, restoreWorkspace, updateContent, updateLeadRow, writeAccounts, writeSettingsMarkdown } from './workspace.js'
 import { applyOps, newId } from './ops.js'
@@ -297,6 +298,16 @@ async function recordTopicHistory(root, topics) {
   const old = await readTopicHistory(root)
   const rows = topics.map(row => ({ topic: row.topic, at: new Date().toISOString() }))
   await writeFile(topicHistoryFile(root), JSON.stringify([...rows, ...(Array.isArray(old) ? old : [])].slice(0, 60), null, 2)).catch(() => {})
+}
+
+let baselineTemplatesCache = null
+async function baselineTemplates() {
+  if (baselineTemplatesCache) return baselineTemplatesCache
+  try {
+    const data = JSON.parse(await readFile(join(ASSETS_DIR, 'templates.json'), 'utf8'))
+    baselineTemplatesCache = Array.isArray(data.items) ? data.items : []
+  } catch { baselineTemplatesCache = [] }
+  return baselineTemplatesCache
 }
 
 const hotCacheFile = root => join(root, LAYOUT.data, '热点.json')
@@ -727,6 +738,25 @@ async function route(ctx, store, desk, req, res) {
       const next = { ...cache, hidden }
       await writeFile(hotCacheFile(root), JSON.stringify(next, null, 2)).catch(() => {})
       return json(res, 200, { cache: next })
+    }
+    case 'library': {
+      const root = resolveRoot((await desk.settings.read()).saveRoot)
+      return json(res, 200, libraryView(root, await baselineTemplates()))
+    }
+    case 'library/use': {
+      const root = resolveRoot((await desk.settings.read()).saveRoot)
+      try {
+        const result = addPending(root, body, await baselineTemplates())
+        return json(res, 200, { ...libraryView(root, await baselineTemplates()), duplicated: result.duplicated })
+      } catch (err) { return json(res, 400, { error: err.message }) }
+    }
+    case 'library/decide': {
+      const root = resolveRoot((await desk.settings.read()).saveRoot)
+      const id = String(body.id ?? '').trim()
+      const decision = body.decision === 'adopt' ? 'adopt' : 'reject'
+      const result = decidePending(root, id, decision, await baselineTemplates())
+      if (!result) return json(res, 404, { error: tr('没找到这条文案') })
+      return json(res, 200, { ...libraryView(root, await baselineTemplates()), result })
     }
     case 'diagnostics/from-brief': {
       const root = resolveRoot((await desk.settings.read()).saveRoot)
@@ -1167,6 +1197,7 @@ ${analysis.riskNote}
       const leads = readLeads(root)
       const lessons = buildLessonBlock(root)
       const voice = readVoiceSamples(root)
+      const templates = await baselineTemplates()
       let topics = []
       try {
         const { text: raw } = await callModel(ctx, { ...todayTopicsPrompt(state, leads, 3, extra), maxTokens: 900, light: true })
@@ -1183,7 +1214,8 @@ ${analysis.riskNote}
       const scripts = await Promise.all(topics.slice(0, 3).map(async (item, index) => {
         let single = null
         try {
-          const { text: raw } = await callModel(ctx, { ...singleScriptPrompt(state, item.topic, lessons, voice, hotspot), maxTokens: 2200, light: true })
+          const pickedTemplates = selectTemplates(root, { subject: state.positioning?.subject ?? '', region: state.positioning?.city ?? '', topic: item.topic, count: 4 }, templates)
+          const { text: raw } = await callModel(ctx, { ...singleScriptPrompt(state, item.topic, lessons, voice, hotspot, templatePromptBlock(pickedTemplates)), maxTokens: 2200, light: true })
           const parsed = normalizeSingle(extractJson(raw))
           if (parsed.title && parsed.script) single = parsed
         } catch { /* 本地 */ }
@@ -1208,12 +1240,14 @@ ${analysis.riskNote}
       const voice = readVoiceSamples(root)
       const settings = await desk.settings.read()
       const hotspot = await activeHotspot(root, state, settings, ctx)
+      const templates = await baselineTemplates()
+      const pickedTemplates = selectTemplates(root, { subject: state.positioning?.subject ?? '', region: state.positioning?.city ?? '', topic: String(body.topic ?? body.brief ?? ''), count: 4 }, templates)
       const topic = String(body.topic ?? body.brief ?? '').trim()
       if (!topic) return json(res, 400, { error: tr('先给一个选题') })
       let single = null
       let source = 'local'
       try {
-        const { text: raw } = await callModel(ctx, { ...singleScriptPrompt(state, topic, lessons, voice, hotspot), maxTokens: 2200, light: true })
+        const { text: raw } = await callModel(ctx, { ...singleScriptPrompt(state, topic, lessons, voice, hotspot, templatePromptBlock(pickedTemplates)), maxTokens: 2200, light: true })
         const parsed = normalizeSingle(extractJson(raw))
         if (parsed.title && parsed.script) { single = parsed; source = 'model' }
       } catch { /* 本地兜底 */ }

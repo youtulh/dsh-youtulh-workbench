@@ -494,10 +494,10 @@ export function naturalizeCta(text) {
 }
 
 /** 一条稿 + 两行说明：开头为什么留人、结尾引导要不要说。 */
-export function singleScriptPrompt(state, topic, lessons = '', samples = [], hotspot = null) {
+export function singleScriptPrompt(state, topic, lessons = '', samples = [], hotspot = null, templateBlock = '') {
   const base = scriptPrompt(state, topic, lessons, samples)
   return {
-    system: `${base.system}
+    system: `${base.system}${templateBlock}
 ${hotspot ? `最近可用的真实背景（只放在开头或接情绪处，不改六段结构；必须带来源，不编）：${hotspot.title}（${hotspot.source}${hotspot.freshness ? `，${hotspot.freshness}` : ''}）。\n口播里不要念来源标题、文件名、报告名，也不要写「某某分析里提到」；把事实转成家长能听懂的话，比如「这次期中看下来，离子反应丢分很集中」。来源只放在稿子下面的说明里。` : ''}
 只要 1 条，不要 3 个版本。
 必须严格围绕给定选题和老师的科目/年级写；如果今天的热点背景是别的科目、别的年级或别的章节，直接忽略它（hotspotUsed=false），不许把化学改成物理、把高一改成初三。
@@ -520,14 +520,14 @@ ${hotspot ? `最近可用的真实背景（只放在开头或接情绪处，不�
 - ctaAdvice：结尾现在这个引导要不要说，1 句；如果不说，说明理由；
 - hotspotUsed：这条稿子有没有真的用今天的热点背景；用了 true，没用 false；
 - hotspotReason：如果用了，指出用在哪一句。
-只输出 JSON：{"titleOptions":["…","…","…"],"title":"…","script":"…","tags":["…"],"comment":"…","dm":"…","hookWhy":"…","ctaAdvice":"…","hotspotUsed":true,"hotspotReason":"用了哪句热点"}`,
+只输出 JSON：{"titleOptions":["…","…","…"],"title":"…","coverText":"封面页上的大字，1-2 行","script":"…","tags":["…"],"comment":"…","dm":"…","hookWhy":"…","ctaAdvice":"…","hotspotUsed":true,"hotspotReason":"用了哪句热点"}`,
     user: `选题：${topic}`,
   }
 }
 
 export function normalizeSingle(json) {
   const row = normalizeScript(json)
-  return { ...row, titleOptions: (Array.isArray(json?.titleOptions) ? json.titleOptions : []).map(item => text(item, 40)).filter(Boolean).slice(0, 3), hookWhy: text(json?.hookWhy, 160), ctaAdvice: text(json?.ctaAdvice, 160), hotspotUsed: Boolean(json?.hotspotUsed), hotspotReason: text(json?.hotspotReason, 160) }
+  return { ...row, coverText: text(json?.coverText, 40), titleOptions: (Array.isArray(json?.titleOptions) ? json.titleOptions : []).map(item => text(item, 40)).filter(Boolean).slice(0, 3), hookWhy: text(json?.hookWhy, 160), ctaAdvice: text(json?.ctaAdvice, 160), hotspotUsed: Boolean(json?.hotspotUsed), hotspotReason: text(json?.hotspotReason, 160) }
 }
 
 export function localSingle(state, topic) {
@@ -536,6 +536,7 @@ export function localSingle(state, topic) {
   return {
     ...base,
     ...pack,
+    coverText: topic,
     hotspotUsed: false,
     hotspotReason: '',
     titleOptions: [base.title],
